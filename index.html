@@ -56,8 +56,9 @@ function clearUndo(){lastDeleted=null;$('undo-panel').classList.remove('show')}
 function deleteWithUndo(item){
   const at=model.items.findIndex(x=>x.id===item.id);
   if(at<0)return;
+  const priorUndo=lastDeleted;
   lastDeleted={item:{...model.items[at]},index:at};
-  model.items.splice(at,1);if(!save()){lastDeleted=null;render();return;}render();
+  model.items.splice(at,1);if(!save()){lastDeleted=priorUndo;render();return;}render();
   $('undo-message').textContent='「'+item.name+'」を削除しました';
   $('undo-panel').classList.add('show');
 }
