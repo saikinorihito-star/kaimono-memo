@@ -188,6 +188,12 @@ function finishDrag(e,cancelled=false){
   }
   try{if(d.handle.hasPointerCapture(d.id))d.handle.releasePointerCapture(d.id)}catch(_){ }
 }
+// Pointer captureが途中で失われても、ページ上の操作終了を確実に受け取り、
+// 仮表示と一時状態が残らないようにする。
+window.addEventListener('pointermove',moveDrag,{passive:false});
+window.addEventListener('pointerup',e=>finishDrag(e));
+window.addEventListener('pointercancel',e=>finishDrag(e,true));
+window.addEventListener('blur',()=>{if(activeDrag)finishDrag({pointerId:activeDrag.id},true)});
 function render(){
   const tabs=$('tabs');tabs.replaceChildren();
   stores.forEach(s=>{let b=el('button','tab'+(model.filter===s?' active':''),s);b.type='button';b.onclick=()=>{model.filter=s;render()};tabs.append(b)});
@@ -211,9 +217,6 @@ function render(){
       handle.setAttribute('aria-label',item.name+'をドラッグして並び替え');
       handle.setAttribute('title','上下にドラッグして並び替え');
       handle.onpointerdown=e=>startDrag(e,item,row,handle);
-      handle.onpointermove=moveDrag;
-      handle.onpointerup=e=>finishDrag(e);
-      handle.onpointercancel=e=>finishDrag(e,true);
       handle.onclick=e=>e.preventDefault();
       // キーボードの場合は上下キーでも同じグループ内で並べ替え可能。
       handle.onkeydown=e=>{
