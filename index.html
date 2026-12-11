@@ -14,11 +14,25 @@
 .undo-panel{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 24px),460px);z-index:300;background:#203c2e;color:#fff;border-radius:15px;padding:12px;box-shadow:0 10px 30px #0004;display:none;align-items:center;gap:10px}
 .undo-panel.show{display:flex}.undo-message{font-size:14px;line-height:1.4;flex:1;overflow-wrap:anywhere}.undo-panel button{font-size:14px;min-height:42px;padding:7px 11px;background:#fff;color:#14593a;white-space:nowrap}.undo-panel .undo-close{color:#e0eee4;background:transparent;padding:5px;min-width:32px;font-size:22px}
 .toast{bottom:85px;max-width:calc(100% - 30px);white-space:normal;text-align:center;z-index:310}
+
+.shopping-card{padding:12px}.shopping-card .headrow{margin-bottom:8px}.shopping-card .reorder-hint{margin:1px 0 8px}
+.shopping-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 6px;align-items:stretch}
+.shopping-list .entry,.shopping-ghost{min-width:0;display:flex;align-items:center;gap:1px;min-height:44px;padding:1px 2px;border:1px solid #d9e8dc;border-radius:10px;background:#fff}
+.shopping-list .entry:first-child{border-top:1px solid #d9e8dc}
+.shopping-list .shopping-check,.shopping-ghost .shopping-check{display:flex;flex:0 0 27px;min-width:27px;min-height:40px;align-items:center;justify-content:center}
+.shopping-list .check,.shopping-ghost .check{width:20px;height:20px;flex-shrink:0;margin:0}
+.shopping-list .entry-main,.shopping-ghost .entry-main{flex:1;min-width:0;overflow:hidden}
+.shopping-list .entry-name,.shopping-ghost .entry-name{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shopping-list .entry .drag-handle,.shopping-ghost .drag-handle{flex:0 0 28px;min-width:28px;width:28px;min-height:40px;padding:0;font-size:19px}
+.shopping-list .entry .mini,.shopping-ghost .mini{flex:0 0 28px;min-width:28px;width:28px;min-height:40px;padding:0;font-size:19px}
+.shopping-list .entry.is-done{background:#f3f6f3}
+.shopping-list .entry.drag-target-before{box-shadow:inset 3px 0 0 #238456}.shopping-list .entry.drag-target-after{box-shadow:inset -3px 0 0 #238456}
+.shopping-list>.empty{grid-column:1/-1}.shopping-ghost{box-sizing:border-box}
 </style></head><body>
 <div class="wrap">
 <header><div><h1>買い物メモ</h1><p>必要なものを、忘れずに。</p></div><div class="mark" aria-hidden="true">🛒</div></header>
 <section class="card"><form id="add-form"><div class="fieldrow"><input id="shopping-item-input" name="shopping-item" type="text" aria-label="買うもの" placeholder="買うものを入力（例：牛乳）" autocomplete="off" maxlength="60" required><button type="submit">追加</button></div><div class="selectrow"><select id="store" aria-label="買い物先"><option>ドラッグストア</option><option>１００均</option><option>スーパー</option><option>その他</option></select></div></form></section>
-<section class="card"><div class="headrow"><h2>買い物リスト</h2><span class="counts" id="count"></span></div><div class="tabs" id="tabs" aria-label="買い物先の絞り込み"></div><p class="reorder-hint">☰ を指で上下に動かすと並び替えできます（同じ店舗・購入状態の中）。購入済みの商品は自動で下に移動します。商品の×を間違えて押したら「元に戻す」を選べます。</p><div id="items" aria-live="polite"></div><div class="progress"><div class="bar" id="bar"></div></div><div class="counts" id="status"></div><div class="buttons"><button type="button" id="remove-done" class="secondary">✓ 購入済みを削除</button><button type="button" id="clear-all" class="danger">すべて削除</button></div></section>
+<section class="card shopping-card"><div class="headrow"><h2>買い物リスト</h2><span class="counts" id="count"></span></div><div class="tabs" id="tabs" aria-label="買い物先の絞り込み"></div><p class="reorder-hint">☰ で並び替え（同じ店舗・購入状態のみ）。✓ で購入済み、× は取り消しできます。</p><div id="items" class="shopping-list" aria-live="polite"></div><div class="progress"><div class="bar" id="bar"></div></div><div class="counts" id="status"></div><div class="buttons"><button type="button" id="remove-done" class="secondary">✓ 購入済みを削除</button><button type="button" id="clear-all" class="danger">すべて削除</button></div></section>
 <section class="card favorites-card"><div class="headrow"><h2>よく買うもの</h2><span class="sub">タップで追加 / ☰ で移動</span></div><div id="favorites" class="favorite-list"></div><div class="buttons"><button type="button" class="secondary" id="favorite-from-list">リストから定番に登録</button></div><p class="savehint">× は確認後に削除。並び順は自動保存されます。</p></section>
 <section class="card"><div class="headrow"><h2>データのバックアップ</h2><span class="sub">買い替え・万一の消去に備える</span></div>
 <p class="savehint">買い物リストと「よく買うもの」をJSONファイルとして保存できます。復元すると、現在のデータはバックアップの内容に置き換わります。</p>
@@ -151,7 +165,7 @@ function moveDrag(e){
   if(!d.started){
     if(Math.hypot(dx,dy)<7)return;
     d.started=true;d.row.classList.add('drag-source');document.body.classList.add('dragging-list');
-    d.ghost=d.row.cloneNode(true);d.ghost.classList.add('drag-ghost');
+    d.ghost=d.row.cloneNode(true);d.ghost.classList.add('drag-ghost','shopping-ghost');
     d.ghost.classList.remove('drag-source');
     d.ghost.style.left=d.rect.left+'px';d.ghost.style.top=d.rect.top+'px';
     d.ghost.style.width=d.rect.width+'px';d.ghost.style.height=d.rect.height+'px';
@@ -169,7 +183,8 @@ function moveDrag(e){
   const target=model.items.find(x=>x.id===overRow.dataset.itemId);
   if(!target)return;
   if(target.store!==d.item.store||!!target.done!==!!d.item.done){d.invalid=true;return}
-  d.target=overRow;d.after=e.clientY>overRow.getBoundingClientRect().top+overRow.getBoundingClientRect().height/2;
+  // 2列でも保存済みのグループ内順序に従って移動する。
+  d.target=overRow;d.after=model.items.indexOf(d.item)<model.items.indexOf(target);
   overRow.classList.add(d.after?'drag-target-after':'drag-target-before');
 }
 function finishDrag(e,cancelled=false){
@@ -272,26 +287,28 @@ function render(){
     // DOMをまとめて追加し、商品数が多い場合の初期描画負荷を抑える。
     const fragment=document.createDocumentFragment();
     visible.forEach(item=>{
-      const row=el('div','entry');row.dataset.itemId=item.id;
+      const row=el('div','entry');row.dataset.itemId=item.id;row.title=item.name;
+      if(item.done)row.classList.add('is-done');
       const check=el('input','check');check.type='checkbox';check.checked=!!item.done;
       check.setAttribute('aria-label',item.name+' を購入済みにする');
       check.onchange=()=>{item.done=check.checked;save();render()};
+      const checkboxLabel=el('label','shopping-check');checkboxLabel.append(check);
       const body=el('div','entry-main');
       body.append(el('div','entry-name'+(item.done?' done':''),item.name));
-      body.append(el('span','entry-tag',item.store));
       const handle=el('button','drag-handle','☰');handle.type='button';
       handle.setAttribute('aria-label',item.name+'をドラッグして並び替え');
       handle.setAttribute('title','上下にドラッグして並び替え');
       handle.onpointerdown=e=>startDrag(e,item,row,handle);
       handle.onclick=e=>e.preventDefault();
-      // キーボードの場合は上下キーでも同じグループ内で並べ替え可能。
+      // 左右は1つ、上下は2つ移動する。店舗・購入状態の境界は越えない。
       handle.onkeydown=e=>{
-        if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+        const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-2,ArrowDown:2}[e.key];
+        if(delta===undefined)return;
         e.preventDefault();const siblings=visible.filter(x=>x.store===item.store&&!!x.done===!!item.done);
-        const current=siblings.indexOf(item),next=current+(e.key==='ArrowUp'?-1:1);
+        const current=siblings.indexOf(item),next=current+delta;
         if(next<0||next>=siblings.length)return;
         const target=siblings[next];model.items.splice(model.items.indexOf(item),1);
-        model.items.splice(model.items.indexOf(target)+(e.key==='ArrowDown'?1:0),0,item);
+        model.items.splice(model.items.indexOf(target)+(delta>0?1:0),0,item);
         if(!save()){render();return;}
         render();message('並び順を保存しました');
         const nextHandle=[...document.querySelectorAll('.entry')].find(x=>x.dataset.itemId===item.id)?.querySelector('.drag-handle');
@@ -300,7 +317,7 @@ function render(){
       let rem=el('button','mini','×');rem.type='button';
       rem.setAttribute('aria-label',item.name+'を削除');
       rem.onclick=()=>deleteWithUndo(item);
-      row.append(check,body,handle,rem);fragment.append(row);
+      row.append(checkboxLabel,body,handle,rem);fragment.append(row);
     });
     itemList.append(fragment);
   }
