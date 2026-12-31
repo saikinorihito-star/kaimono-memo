@@ -7,12 +7,17 @@ function assert(condition,message){if(!condition)throw new Error(message)}
 function b64(bytes){let out='';for(let i=0;i<bytes.length;i+=8192)out+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(out)}
 function unb64(s,max){assert(typeof s==='string'&&s.length<=Math.ceil(max/3)*4&&/^[A-Za-z0-9+/]*={0,2}$/.test(s),'Invalid encoding');const v=Uint8Array.from(atob(s),c=>c.charCodeAt(0));assert(v.length<=max,'Invalid size');return v}
 function header(app,rev){assert(APPS.has(app)&&Number.isSafeInteger(rev)&&rev>=1,'Invalid metadata');return encoder.encode(JSON.stringify(['personal-app-sync',1,app,rev]));}
+function validatePhrase(app,secret){
+ const min=app==='shopping'?5:16;
+ assert(typeof secret==='string'&&Array.from(secret).length>=min,'同期用の合言葉は'+min+'文字以上にしてください');
+}
 async function derive(secret,salt){
- assert(typeof secret==='string'&&secret.length>=16,'Use a long independent passphrase');
+ assert(typeof secret==='string'&&Array.from(secret).length>=5,'同期用の合言葉は5文字以上にしてください');
  const raw=await crypto.subtle.importKey('raw',encoder.encode(secret),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:rounds},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
 export async function seal({app,revision,data},secret){
+ validatePhrase(app,secret);
  const aad=header(app,revision),bytes=encoder.encode(JSON.stringify(data));
  assert(bytes.length<=maxBytes,'Payload too large');
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
@@ -21,6 +26,7 @@ export async function seal({app,revision,data},secret){
  return {v:1,app,revision,salt:b64(salt),iv:b64(iv),cipher:b64(new Uint8Array(cipher))};
 }
 export async function open(envelope,{app,revision},secret){
+ validatePhrase(app,secret);
  assert(envelope?.v===1&&envelope.app===app&&envelope.revision===revision,'Wrong app or revision');
  const salt=unb64(envelope.salt,16),iv=unb64(envelope.iv,12);
  assert(salt.length===16&&iv.length===12,'Invalid parameters');
@@ -41,14 +47,18 @@ export function plan(local,remote,baseline){
 const endpoint="https://kqkcmfmchrrapglabwwr.supabase.co",publicKey="sb_publishable_HHoS-1l2FSMJFh6-pXrLOA_UToQluHE";
 const table='/rest/v1/personal_app_sync_v1';
 async function request(path,{method='GET',body,token,prefer}={}){
- const allowed=path.startsWith(table+'?')||path===table||path==='/auth/v1/token?grant_type=password';
+ const allowed=path.startsWith(table+'?')||path===table||path==='/auth/v1/token?grant_type=password'||path==='/auth/v1/token?grant_type=pkce'||path==='/auth/v1/user'||path==='/auth/v1/recover?redirect_to='+encodeURIComponent(RECOVERY_URL);
  assert(allowed,'Invalid request');
  const headers={'apikey':publicKey,'Accept':'application/json'};
  if(token)headers.Authorization='Bearer '+token;
  if(body!==undefined)headers['Content-Type']='application/json';
  if(prefer)headers.Prefer=prefer;
  const res=await fetch(endpoint+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
+ if(!res.ok&&path.includes('/recover'))throw Error('再設定メールを送信できません。時間を置いて再度お試しください。');
+ if(!res.ok&&path==='/auth/v1/user')throw Error('パスワードを更新できません。再設定リンクと新しいパスワードを確認してください。');
+ if(!res.ok&&path.includes('grant_type=pkce'))throw Error('再設定リンクを確認できません。有効期限や同じブラウザかどうかを確認してください。');
  if(!res.ok)throw Error(path.startsWith('/auth')?'ログインできません。既存のRace Labの認証情報を確認してください。':'同期先への通信・認証・版の照合に失敗しました。再取得してください（'+res.status+'）。');
+ if(path.includes('/recover'))return {};
  try{return await res.json();}catch{throw Error('同期先の応答を確認できません。');}
 }
 const login=async(email,password)=>{
@@ -94,7 +104,7 @@ export async function synchronize(adapter,{email,password,phrase,approve,say=()=
  const {app}=adapter;
  let snap=adapter.capture();
  const local=await digest(snap.raw),cp=checkpoint(app);
- if(phrase.length<16)throw Error('同期用の合言葉は16文字以上にしてください');
+ validatePhrase(app,phrase);
  say('本人認証と保存先を確認中…');
  const token=await transport.login(email,password);
  const row=await transport.latest(token,app);
@@ -137,3 +147,39 @@ export async function synchronize(adapter,{email,password,phrase,approve,say=()=
  remember(app,revision,local);
  return '暗号化保存と読み返しが完了しました。';
 }
+
+/* PKCE recovery: no credentials or token are saved in the app. A short-lived
+   verifier is kept locally so the mail link can be opened in another Safari tab. */
+const RECOVERY_URL='https://saikinorihito-star.github.io/kaimono-memo/';
+const RECOVERY_KEY='kaimono-password-recovery-v1';
+const ttl=20*60*1000;
+const url64=b=>b64(new Uint8Array(b)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+export async function beginRecovery(email,{send=request,storage=localStorage,now=Date.now}={}){
+ assert(typeof email==='string'&&email.includes('@')&&email.length<=254,'メールアドレスを確認してください。');
+ const verifier=url64(crypto.getRandomValues(new Uint8Array(32)));
+ const pending=JSON.stringify({verifier,until:now()+ttl});
+ const challenge=url64(await crypto.subtle.digest('SHA-256',encoder.encode(verifier)));
+ storage.setItem(RECOVERY_KEY,pending);
+ assert(storage.getItem(RECOVERY_KEY)===pending,'再設定用の情報を端末に保存できません。');
+ try{await send('/auth/v1/recover?redirect_to='+encodeURIComponent(RECOVERY_URL),{method:'POST',body:{email,code_challenge:challenge,code_challenge_method:'s256'}});}
+ catch(e){if(storage.getItem(RECOVERY_KEY)===pending)storage.removeItem(RECOVERY_KEY);throw e;}
+}
+export function recoveryPending(storage=localStorage,now=Date.now){
+ try{const p=JSON.parse(storage.getItem(RECOVERY_KEY));return !!p&&typeof p.verifier==='string'&&/^[A-Za-z0-9_-]{43}$/.test(p.verifier)&&Number.isFinite(p.until)&&now()<p.until&&p.until<=now()+ttl;}
+ catch{return false;}
+}
+export async function exchangeRecovery(code,{send=request,storage=localStorage,now=Date.now}={}){
+ assert(typeof code==='string'&&code.length>0&&code.length<=512&&recoveryPending(storage,now),'同じSafariで再設定を開始し、20分以内にメールのリンクを開いてください。');
+ const pending=storage.getItem(RECOVERY_KEY),p=JSON.parse(pending);
+ const result=await send('/auth/v1/token?grant_type=pkce',{method:'POST',body:{auth_code:code,code_verifier:p.verifier}});
+ assert(typeof result.access_token==='string'&&result.access_token.length>20,'再設定の認証を確認できません。');
+ if(storage.getItem(RECOVERY_KEY)===pending)storage.removeItem(RECOVERY_KEY);
+ return result.access_token;
+}
+export async function changeRecoveredPassword(token,password,{send=request}={}){
+ assert(typeof token==='string'&&token.length>20,'再設定の認証がありません。');
+ assert(typeof password==='string'&&Array.from(password).length>=12&&password.length<=128,'新しいログイン用パスワードは12文字以上にしてください。');
+ const result=await send('/auth/v1/user',{method:'PUT',token,body:{password}});
+ assert(result&&typeof result.id==='string','変更の応答を確認できません。');
+}
+
