@@ -147,6 +147,7 @@ function deleteWithUndo(item){
 }
 $('undo-button').onclick=()=>{
   if(!lastDeleted)return;
+  if(model.items.length>=5000){message('リストは5000件までです');return;}
   const previous=lastDeleted;clearUndo();
   if(model.items.some(x=>x.id===previous.item.id))return;
   model.items.splice(Math.min(previous.index,model.items.length),0,previous.item);
@@ -157,6 +158,13 @@ $('undo-dismiss').onclick=clearUndo;
 // バックアップ形式: 今までの保存キーは変更せず、可搬ファイルにメタ情報を付ける。
 const BACKUP_TYPE='kaimono-memo-backup';
 const maxBackupBytes=2*1024*1024;
+const fileBackupLimit=16*1024*1024;
+function fileBackup(data){
+  checkBackup(data);
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json;charset=utf-8'});
+  if(blob.size>fileBackupLimit)throw Error('復元可能なファイル容量を超えています');
+  return blob;
+}
 function checkBackup(obj){
   if(!obj||typeof obj!=='object'||Array.isArray(obj)||obj.app!==BACKUP_TYPE||obj.version!==1||!Array.isArray(obj.items)||!Array.isArray(obj.favorites))throw new Error('このアプリのバックアップファイルではありません');
   if(obj.items.length>5000||obj.favorites.length>5000)throw new Error('商品数が多すぎます');
@@ -286,7 +294,7 @@ $('backup-export').onclick=()=>{
   try{
     requireCurrentList();
     const data={app:BACKUP_TYPE,version:1,exportedAt:new Date().toISOString(),items:model.items,favorites:model.favorites};
-    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'});
+    const blob=fileBackup(data);
     const url=URL.createObjectURL(blob);const a=document.createElement('a');
     const d=new Date();const ds=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
     a.href=url;a.download='kaimono-memo-backup-'+ds+'.json';document.body.append(a);a.click();a.remove();
@@ -297,7 +305,7 @@ $('backup-export').onclick=()=>{
 $('backup-import').onclick=()=>{const input=$('backup-file');input.value='';input.click()};
 $('backup-file').onchange=async e=>{
   const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
-  if(file.size>maxBackupBytes){message('ファイルが大きすぎます（上限2MB）');return}
+  if(file.size>fileBackupLimit){message('ファイルが大きすぎます（上限16MB）');return}
   let restored;
   try{restored=checkBackup(JSON.parse(await file.text()))}
   catch(err){message('復元できません：'+(err.message||'形式が不正です'));return}
@@ -322,6 +330,7 @@ function add(name,store){
     }
     message('すでにリストにあります');return false;
   }
+  if(model.items.length>=5000){message('リストは5000件までです');return false;}
   model.items.unshift({id:id(),name,store,done:false});
   if(!save()){render();return false;}
   render();message('追加しました');return true;
@@ -565,7 +574,7 @@ $('remove-done').onclick=()=>{
   render();message(targets.length+'件の購入済み商品を削除しました');
 };
 $('clear-all').onclick=()=>{if(!confirm('買い物リストをすべて削除しますか？（定番商品は残ります）'))return;clearUndo();model.items=[];if(!save()){render();return;}render();message('リストを削除しました')};
-$('favorite-from-list').onclick=()=>{let count=0;for(const x of model.items){if(!model.favorites.some(f=>f.name===x.name&&f.store===x.store)){model.favorites.push({id:id(),name:x.name,store:x.store});count++}}if(!save()){render();return;}render();message(count?count+'件を定番に登録しました':'新しい商品はありません')};
+$('favorite-from-list').onclick=()=>{let count=0,full=false;for(const x of model.items){if(!model.favorites.some(f=>f.name===x.name&&f.store===x.store)){if(model.favorites.length>=5000){full=true;break}model.favorites.push({id:id(),name:x.name,store:x.store});count++}}if(!save()){render();return;}render();message(full?'定番は5000件までです。今回の追加は'+count+'件です。':count?count+'件を定番に登録しました':'新しい商品はありません')};
 const syncForm=$('sync-form');
 syncForm.addEventListener('submit',async event=>{
  event.preventDefault();
