@@ -27,7 +27,7 @@
 .shopping-list .entry.is-done{background:#f3f6f3}
 .shopping-list .entry.drag-target-before{box-shadow:inset 3px 0 0 #238456}.shopping-list .entry.drag-target-after{box-shadow:inset -3px 0 0 #238456}
 .shopping-list>.empty{grid-column:1/-1}.shopping-ghost{box-sizing:border-box}
-#sync-form{display:grid;gap:8px;margin-top:10px}#sync-form input{width:100%;min-width:0}#sync-form label{font-size:.85rem}#sync-result{overflow-wrap:anywhere}#sync-form button{margin-top:6px}</style></head><body>
+#sync-form{display:grid;gap:8px;margin-top:10px}#sync-form input{width:100%;min-width:0}#sync-form label{font-size:.85rem}#sync-result{overflow-wrap:anywhere}#sync-form button{margin-top:6px}</style><style>#reset-fallback-form label,#reset-fallback-form input{display:block;width:100%;box-sizing:border-box;margin:10px 0}#reset-status:not(:empty){padding:12px;background:#fff5d8;color:#493500;border-radius:10px}</style></head><body>
 <div class="wrap">
 <header><div><h1>買い物メモ</h1><p>必要なものを、忘れずに。</p></div><div class="mark" aria-hidden="true">🛒</div></header>
 <section class="card"><form id="add-form"><div class="fieldrow"><input id="shopping-item-input" name="shopping-item" type="text" aria-label="買うもの" placeholder="買うものを入力（例：牛乳）" autocomplete="off" maxlength="60" required><button type="submit">追加</button></div><div class="selectrow"><select id="store" aria-label="買い物先"><option>ドラッグストア</option><option>１００均</option><option>スーパー</option><option>その他</option></select></div></form></section>
@@ -38,7 +38,7 @@
 <div class="backup-actions"><button type="button" id="backup-export" class="secondary">↓ バックアップを保存</button><button type="button" id="backup-import" class="secondary">↑ バックアップから復元</button></div>
 <input type="file" id="backup-file" accept=".json,application/json" hidden aria-label="バックアップファイルを選択">
 <p class="savehint">保存後はiPhoneの「ファイル」アプリなどでバックアップが残っているか確認してください。バックアップは自動では作成されません。</p></section>
-<section class="card"><details><summary>iPhone・Macの暗号化同期（試用）</summary><p class="savehint">既存のRace Lab同期アカウントで利用できます。同期用の合言葉は別に決め、5文字以上（平仮名・漢字も使用可）。短い合言葉は推測されやすいため、16文字以上の長いものを推奨します。安全に保管してください。別の端末でも同じ合言葉を使用します。失くすと同期先のデータは復号できません。</p><p class="savehint">内容は端末内で暗号化して本人限定の保存先に送ります。自動上書きは行わず、異なる内容がある場合は停止します。まず従来のホーム画面版で控えを保存してから同期してください。保存上限64版・約384KB/版。</p><form id="sync-form" autocomplete="off"><label for="sync-email">既存の同期用メールアドレス</label><input id="sync-email" type="email" required autocomplete="username" autocapitalize="none"><label for="sync-password">既存の同期用パスワード</label><input id="sync-password" type="password" required autocomplete="current-password"><label for="sync-phrase">同期用の合言葉（5文字以上・日本語可）</label><input id="sync-phrase" type="password" minlength="5" required autocomplete="off"><button type="submit" id="sync-submit">確認して同期</button></form><p id="sync-result" role="status" aria-live="polite"></p><button type="button" class="secondary" id="reset-password">パスワード再設定メールを送る</button><p class="savehint">Safariでこのページを開いてから再設定メールを送信し、同じSafariでメールのリンクを開いてください。既存のログイン用パスワードが変わります。合言葉と端末データは変更されません。</p><details id="reset-fallback"><summary>メールを開くとlocalhostエラーになる場合</summary><p class="savehint">エラー画面のアドレス欄をタップし、アドレス全体をコピーしてください。再設定を開始した同じSafariの買い物メモに戻り、下の欄に貼り付けます。20分以内に行ってください。アドレスをチャットなどに送らないでください。</p><form id="reset-fallback-form" autocomplete="off"><label for="reset-fallback-url">エラー画面のアドレス（この端末内でのみ読み取ります）</label><input type="password" id="reset-fallback-url" maxlength="4096" required autocomplete="off" spellcheck="false" autocapitalize="none"><button type="submit">再設定を続ける</button></form></details><form id="reset-form" hidden autocomplete="off"><label for="new-sync-password">新しいログイン用パスワード（12文字以上）</label><input id="new-sync-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><label for="confirm-sync-password">確認のためもう一度</label><input id="confirm-sync-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><button type="submit">新しいパスワードを保存</button></form><p id="reset-status" role="status" aria-live="polite"></p></details></section><footer>通常は端末内に保存します。暗号化同期は本人が操作したときだけ実行します。バックアップの控えも残してください。</footer>
+<section class="card"><details><summary>iPhone・Macの暗号化同期（試用）</summary><p class="savehint">既存のRace Lab同期アカウントで利用できます。同期用の合言葉は別に決め、5文字以上（平仮名・漢字も使用可）。短い合言葉は推測されやすいため、16文字以上の長いものを推奨します。安全に保管してください。別の端末でも同じ合言葉を使用します。失くすと同期先のデータは復号できません。</p><p class="savehint">内容は端末内で暗号化して本人限定の保存先に送ります。自動上書きは行わず、異なる内容がある場合は停止します。まず従来のホーム画面版で控えを保存してから同期してください。保存上限64版・約384KB/版。</p><form id="sync-form" autocomplete="off"><label for="sync-email">既存の同期用メールアドレス</label><input id="sync-email" type="email" required autocomplete="username" autocapitalize="none"><label for="sync-password">既存の同期用パスワード</label><input id="sync-password" type="password" required autocomplete="current-password"><label for="sync-phrase">同期用の合言葉（5文字以上・日本語可）</label><input id="sync-phrase" type="password" minlength="5" required autocomplete="off"><button type="submit" id="sync-submit">確認して同期</button></form><p id="sync-result" role="status" aria-live="polite"></p><button type="button" class="secondary" id="reset-password">パスワード再設定メールを送る</button><p class="savehint">Safariでこのページを開いてから再設定メールを送信し、同じSafariでメールのリンクを開いてください。既存のログイン用パスワードが変わります。合言葉と端末データは変更されません。</p><details id="reset-fallback"><summary>メールを開くとlocalhostエラーになる場合</summary><p class="savehint">エラー画面のアドレス欄をタップし、アドレス全体をコピーしてください。再設定を開始した同じSafariの買い物メモに戻り、下の欄に貼り付けます。メールのリンクを開いたら5分以内に操作してください。コードは1回限りです。アドレスをチャットなどに送らないでください。</p><form id="reset-fallback-form" autocomplete="off"><label for="reset-fallback-url">エラー画面のアドレス（この端末内でのみ読み取ります）</label><input type="password" id="reset-fallback-url" maxlength="4096" required autocomplete="off" spellcheck="false" autocapitalize="none"><button type="submit">再設定を続ける</button></form></details><form id="reset-form" hidden autocomplete="off"><label for="new-sync-password">新しいログイン用パスワード（12文字以上）</label><input id="new-sync-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><label for="confirm-sync-password">確認のためもう一度</label><input id="confirm-sync-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><button type="submit">新しいパスワードを保存</button></form><p id="reset-status" role="status" aria-live="polite"></p></details></section><footer>通常は端末内に保存します。暗号化同期は本人が操作したときだけ実行します。バックアップの控えも残してください。</footer>
 </div><div class="toast" id="toast" role="status"></div>
 <div class="undo-panel" id="undo-panel" role="status" aria-live="polite"><span class="undo-message" id="undo-message"></span><button type="button" id="undo-button">元に戻す</button><button type="button" id="undo-dismiss" class="undo-close" aria-label="通知を閉じる">×</button></div>
 <script>
@@ -407,7 +407,7 @@ syncForm.addEventListener('submit',async event=>{
  if(Array.from(phrase).length<16&&!confirm('短い合言葉は推測されやすくなります。16文字以上を推奨します。この合言葉で買い物メモの同期を続けますか？')){button.disabled=false;return;}
  $('sync-password').value='';$('sync-phrase').value='';
  try{
-  const [{synchronize},{serializeShopping}]=await Promise.all([import('./personal-sync-v1.mjs?v=3'),import('./shopping-adapter.mjs?v=1')]);
+  const [{synchronize},{serializeShopping}]=await Promise.all([import('./personal-sync-v1.mjs?v=4'),import('./shopping-adapter.mjs?v=1')]);
   const capture=()=>{
    requireCurrentList();
    const raw=serializeShopping({items:model.items,favorites:model.favorites});
@@ -438,18 +438,20 @@ syncForm.addEventListener('submit',async event=>{
 });
 
 const resetStatus=$('reset-status'),resetButton=$('reset-password'),resetForm=$('reset-form');
+resetButton.after(resetStatus);
 let recoveryToken=null;
 resetButton.addEventListener('click',async()=>{
- if(resetButton.disabled)return;
+ if(resetButton.disabled||recoveryToken)return;
+ resetButton.after(resetStatus);
  const email=$('sync-email').value.trim();
  if(!email||!$('sync-email').checkValidity()){resetStatus.textContent='登録済みのメールアドレスを入力してください。';return;}
  if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){resetStatus.textContent='Safariでこのアプリを直接開いてから再設定を開始してください。';return;}
  if(!confirm('登録済みメールアドレスにパスワード再設定メールを送信しますか？'))return;
  resetButton.disabled=true;
  try{
-  const {beginRecovery}=await import('./personal-sync-v1.mjs?v=3');
+  const {beginRecovery}=await import('./personal-sync-v1.mjs?v=4');
   await beginRecovery(email);
-  resetStatus.textContent='メール送信を要求しました。20分以内に、同じSafariで受信メールのリンクを開いてください。localhostのエラーが出た場合は下の手順を使ってください。';
+  resetStatus.textContent='メール送信を要求しました。20分以内に、同じSafariで受信メールのリンクを開いてください。localhostのエラーが出た場合は「メールを開くとlocalhostエラーになる場合」を開いてください。';
  }catch(err){resetStatus.textContent=err?.message||'送信できませんでした。';}
  finally{resetButton.disabled=false;}
 });
@@ -459,21 +461,22 @@ resetButton.addEventListener('click',async()=>{
  // Never keep a recovery code in the address bar or send it to any other origin.
  url.searchParams.delete('code');history.replaceState(null,'',url.pathname+url.search+url.hash);
  resetStatus.closest('details').open=true;
- try{const {exchangeRecovery}=await import('./personal-sync-v1.mjs?v=3');recoveryToken=await exchangeRecovery(code);resetForm.hidden=false;resetStatus.textContent='新しいログイン用パスワードを入力してください。';resetStatus.scrollIntoView({block:'center'});}
+ try{const {exchangeRecovery}=await import('./personal-sync-v1.mjs?v=4');recoveryToken=await exchangeRecovery(code);resetForm.hidden=false;resetForm.before(resetStatus);resetButton.disabled=true;resetStatus.textContent='新しいログイン用パスワードを入力してください。';resetStatus.scrollIntoView({block:'center'});}
  catch(err){resetStatus.textContent=err?.message||'再設定リンクを確認できません。';}
 })();
 const fallbackForm=$('reset-fallback-form');
 fallbackForm.addEventListener('submit',async e=>{
  e.preventDefault();
+ fallbackForm.after(resetStatus);
  const button=fallbackForm.querySelector('button'),field=$('reset-fallback-url');
  if(button.disabled||recoveryToken)return;
  button.disabled=true;
  const value=field.value;field.value='';
  try{
-  const {recoveryCodeFromFailedRedirect,exchangeRecovery}=await import('./personal-sync-v1.mjs?v=3');
+  const {recoveryCodeFromFailedRedirect,exchangeRecovery}=await import('./personal-sync-v1.mjs?v=4');
   const code=recoveryCodeFromFailedRedirect(value);
   recoveryToken=await exchangeRecovery(code);
-  resetForm.hidden=false;
+  resetForm.hidden=false;resetForm.before(resetStatus);resetButton.disabled=true;
   $('reset-fallback').open=false;
   resetStatus.textContent='再設定の認証を確認しました。新しいログイン用パスワードを入力してください。';
   resetForm.scrollIntoView({block:'center'});
@@ -487,7 +490,7 @@ resetForm.addEventListener('submit',async e=>{
  const p=$('new-sync-password').value,q=$('confirm-sync-password').value;
  if(p!==q){resetStatus.textContent='確認用パスワードが一致しません。';return;}
  button.disabled=true;
- try{const {changeRecoveredPassword}=await import('./personal-sync-v1.mjs?v=3');await changeRecoveredPassword(recoveryToken,p);recoveryToken=null;resetForm.hidden=true;resetStatus.textContent='パスワードを更新しました。新しいパスワードで同期してください。';}
+ try{const {changeRecoveredPassword}=await import('./personal-sync-v1.mjs?v=4');await changeRecoveredPassword(recoveryToken,p);recoveryToken=null;resetButton.disabled=false;resetForm.hidden=true;resetStatus.textContent='パスワードを更新しました。新しいパスワードで同期してください。';}
  catch(err){resetStatus.textContent=err?.message||'変更を確認できません。';}
  finally{$('new-sync-password').value='';$('confirm-sync-password').value='';button.disabled=false;}
 });

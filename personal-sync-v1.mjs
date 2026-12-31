@@ -54,6 +54,7 @@ async function request(path,{method='GET',body,token,prefer}={}){
  if(body!==undefined)headers['Content-Type']='application/json';
  if(prefer)headers.Prefer=prefer;
  const res=await fetch(endpoint+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
+ if(res.status===429&&path.includes('/recover'))throw Error('メール送信の上限に達しました。今回は送信されていません。再送を止め、時間を置いてください。');
  if(!res.ok&&path.includes('/recover'))throw Error('再設定メールを送信できません。時間を置いて再度お試しください。');
  if(!res.ok&&path==='/auth/v1/user')throw Error('パスワードを更新できません。再設定リンクと新しいパスワードを確認してください。');
  if(!res.ok&&path.includes('grant_type=pkce'))throw Error('再設定リンクを確認できません。有効期限や同じブラウザかどうかを確認してください。');
@@ -159,10 +160,11 @@ export async function beginRecovery(email,{send=request,storage=localStorage,now
  const verifier=url64(crypto.getRandomValues(new Uint8Array(32)));
  const pending=JSON.stringify({verifier,until:now()+ttl});
  const challenge=url64(await crypto.subtle.digest('SHA-256',encoder.encode(verifier)));
+ const previous=recoveryPending(storage,now)?storage.getItem(RECOVERY_KEY):null;
  storage.setItem(RECOVERY_KEY,pending);
  assert(storage.getItem(RECOVERY_KEY)===pending,'再設定用の情報を端末に保存できません。');
  try{await send('/auth/v1/recover?redirect_to='+encodeURIComponent(RECOVERY_URL),{method:'POST',body:{email,code_challenge:challenge,code_challenge_method:'s256'}});}
- catch(e){if(storage.getItem(RECOVERY_KEY)===pending)storage.removeItem(RECOVERY_KEY);throw e;}
+ catch(e){if(storage.getItem(RECOVERY_KEY)===pending){if(previous)storage.setItem(RECOVERY_KEY,previous);else storage.removeItem(RECOVERY_KEY);}throw e;}
 }
 export function recoveryPending(storage=localStorage,now=Date.now){
  try{const p=JSON.parse(storage.getItem(RECOVERY_KEY));return !!p&&typeof p.verifier==='string'&&/^[A-Za-z0-9_-]{43}$/.test(p.verifier)&&Number.isFinite(p.until)&&now()<p.until&&p.until<=now()+ttl;}
@@ -172,10 +174,12 @@ export function recoveryPending(storage=localStorage,now=Date.now){
  // Extract only a PKCE authorization code from a failed local redirect.
  // The supplied URL is never navigated to, fetched, persisted, or logged.
 export function recoveryCodeFromFailedRedirect(value){
- const message='再設定後のエラー画面のアドレス全体を貼り付けてください。コードがない場合は新しいメールからやり直してください。';
+ const message='認証コードを読み取れません。Safariのlocalhost画面でアドレス全体をコピーしてください。メール本文のリンクは使えません。';
  assert(typeof value==='string'&&value.length<=4096,message);
  let url;try{url=new URL(value.trim())}catch{throw Error(message)}
  assert((url.protocol==='http:'||url.protocol==='https:')&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)&&!url.username&&!url.password,message);
+ const fragment=new URLSearchParams(url.hash.slice(1));
+ if(fragment.has('error')||fragment.has('error_code')||url.searchParams.has('error')||url.searchParams.has('error_code'))throw Error('このリンクは無効または期限切れです。使用済みのメールは開き直さないでください。送信制限中は再送せずお待ちください。');
  assert(!url.hash&&!url.searchParams.has('error')&&!url.searchParams.has('error_code'),message);
  const codes=url.searchParams.getAll('code');
  assert(codes.length===1&&/^[A-Za-z0-9_-]{1,512}$/.test(codes[0]),message);

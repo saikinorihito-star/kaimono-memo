@@ -42,3 +42,19 @@ test('failed localhost redirect accepts only a single PKCE code and still needs 
  await assert.rejects(exchangeRecovery(code,{storage:storage(),send:async()=>{called++;}}));
  assert.equal(called,0);
 });
+test('rate-limited request preserves previous pending verification', async()=>{
+ const s=storage(),old=globalThis.fetch;
+ let first;
+ await beginRecovery('test@example.invalid',{storage:s,send:async(_,o)=>{first=o.body.code_challenge}});
+ try{
+ globalThis.fetch=async()=>new Response(null,{status:429});
+ await assert.rejects(beginRecovery('test@example.invalid',{storage:s}),/今回は送信されていません/);
+ await exchangeRecovery('test',{storage:s,send:async(_,o)=>{
+ assert.equal(Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(o.body.code_verifier))).toString('base64url'),first);
+ return {access_token:'mock-test-only-1234567890'};
+ }});
+ }finally{globalThis.fetch=old}
+});
+test('invalid link displays safe error without URL',()=>{
+ assert.throws(()=>recoveryCodeFromFailedRedirect('http://localhost:3000/#error=access_denied&error_code=otp_expired'),/無効または期限切れ/);
+});
