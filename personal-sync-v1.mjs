@@ -168,6 +168,19 @@ export function recoveryPending(storage=localStorage,now=Date.now){
  try{const p=JSON.parse(storage.getItem(RECOVERY_KEY));return !!p&&typeof p.verifier==='string'&&/^[A-Za-z0-9_-]{43}$/.test(p.verifier)&&Number.isFinite(p.until)&&now()<p.until&&p.until<=now()+ttl;}
  catch{return false;}
 }
+
+ // Extract only a PKCE authorization code from a failed local redirect.
+ // The supplied URL is never navigated to, fetched, persisted, or logged.
+export function recoveryCodeFromFailedRedirect(value){
+ const message='再設定後のエラー画面のアドレス全体を貼り付けてください。コードがない場合は新しいメールからやり直してください。';
+ assert(typeof value==='string'&&value.length<=4096,message);
+ let url;try{url=new URL(value.trim())}catch{throw Error(message)}
+ assert((url.protocol==='http:'||url.protocol==='https:')&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)&&!url.username&&!url.password,message);
+ assert(!url.hash&&!url.searchParams.has('error')&&!url.searchParams.has('error_code'),message);
+ const codes=url.searchParams.getAll('code');
+ assert(codes.length===1&&/^[A-Za-z0-9_-]{1,512}$/.test(codes[0]),message);
+ return codes[0];
+}
 export async function exchangeRecovery(code,{send=request,storage=localStorage,now=Date.now}={}){
  assert(typeof code==='string'&&code.length>0&&code.length<=512&&recoveryPending(storage,now),'同じSafariで再設定を開始し、20分以内にメールのリンクを開いてください。');
  const pending=storage.getItem(RECOVERY_KEY),p=JSON.parse(pending);

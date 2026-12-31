@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {beginRecovery,exchangeRecovery,recoveryPending,changeRecoveredPassword,seal,open} from './personal-sync-v1.mjs';
+import {beginRecovery,exchangeRecovery,recoveryPending,recoveryCodeFromFailedRedirect,changeRecoveredPassword,seal,open} from './personal-sync-v1.mjs';
 const storage=()=>{const m=new Map;return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
 test('PKCE recovery: verified challenge, expiry, single-use local verifier, password update',async()=>{
  const s=storage(),time=1000000,now=()=>time;let challenge;
@@ -29,4 +29,16 @@ test('five Unicode characters permitted only for shopping, exact key preserved',
  await assert.rejects(seal({app,revision,data},'あいうえ'));
  await assert.rejects(seal({app:'asset',revision,data},'あいうえお'));
  const e=await seal({app,revision,data},'あいうえお');await assert.rejects(open(e,{app,revision},'あいうえか'));
+});
+
+test('failed localhost redirect accepts only a single PKCE code and still needs pending verifier',async()=>{
+ const code='mock-1234-abcd';
+ assert.equal(recoveryCodeFromFailedRedirect('http://localhost:3000/?code='+code),code);
+ assert.equal(recoveryCodeFromFailedRedirect('http://127.0.0.1/?code='+code),code);
+ for(const url of ['http://localhost','https://untrusted.invalid/?code='+code,'http://localhost/?code=a&code=b','http://localhost/?code=a#error=expired','http://localhost/#access_token=secret','http://localhost/?code=a&error=expired','http://user@localhost/?code=a','http://localhost/?code=%2F%26']){
+  assert.throws(()=>recoveryCodeFromFailedRedirect(url));
+ }
+ let called=0;
+ await assert.rejects(exchangeRecovery(code,{storage:storage(),send:async()=>{called++;}}));
+ assert.equal(called,0);
 });
