@@ -44,20 +44,33 @@
 <script>
 (()=>{'use strict';
 const KEY='kaimono-memo-v1';const storeOrder=['ドラッグストア','１００均','スーパー','その他'];const stores=['すべて',...storeOrder];let model={items:[],favorites:[],filter:'すべて'};const normalizeStore=s=>storeOrder.includes(s)?s:'その他';
-try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&Array.isArray(saved.items)&&Array.isArray(saved.favorites)){model={...model,items:saved.items.filter(x=>x&&typeof x.name==='string').map(x=>({...x,id:x.id||Date.now().toString(36)+Math.random().toString(36).slice(2,9),store:normalizeStore(x.store)})),favorites:saved.favorites.filter(x=>x&&typeof x.name==='string').map(x=>({...x,store:normalizeStore(x.store)}))};}}catch(e){}
+let verifiedRaw;
+function requireCurrentList(){
+  if(verifiedRaw===undefined||localStorage.getItem(KEY)!==verifiedRaw)
+    throw Error('保存内容が変わったか読み込めません。元の画面を確認し、再読み込みしてください。');
+}
+function writeList(value){
+  requireCurrentList();
+  localStorage.setItem(KEY,value);
+  if(localStorage.getItem(KEY)!==value)throw Error('保存結果を確認できません。再読み込みしてください。');
+  verifiedRaw=value;
+}
+try{const raw=localStorage.getItem(KEY),saved=JSON.parse(raw);
+if(raw!==null&&(!saved||![saved.items,saved.favorites].every(a=>Array.isArray(a)&&a.every(x=>x&&typeof x.name==='string'&&x.name.trim()))))throw Error('invalid list');
+if(saved&&Array.isArray(saved.items)&&Array.isArray(saved.favorites)){model={...model,items:saved.items.filter(x=>x&&typeof x.name==='string').map(x=>({...x,id:x.id||Date.now().toString(36)+Math.random().toString(36).slice(2,9),store:normalizeStore(x.store)})),favorites:saved.favorites.filter(x=>x&&typeof x.name==='string').map(x=>({...x,store:normalizeStore(x.store)}))};}verifiedRaw=raw;}catch(e){}
 const $=id=>document.getElementById(id);
 // 保存失敗時に表示と保存データが食い違わないよう、最後の永続化成功時点へ復元。
 let lastPersisted=JSON.stringify({items:model.items,favorites:model.favorites});
 const save=()=>{
   try{
     const payload=JSON.stringify({items:model.items,favorites:model.favorites});
-    localStorage.setItem(KEY,payload);
+    writeList(payload);
     lastPersisted=payload;
     return true;
   }catch(e){
     const previous=JSON.parse(lastPersisted);
     model.items=previous.items;model.favorites=previous.favorites;
-    message('保存できませんでした。今回の変更は反映されていません。');
+    message('保存を確認できません。別画面の更新や空き容量を確認し、再読み込みしてください。');
     return false;
   }
 };
@@ -102,6 +115,7 @@ function checkBackup(obj){
 }
 $('backup-export').onclick=()=>{
   try{
+    requireCurrentList();
     const data={app:BACKUP_TYPE,version:1,exportedAt:new Date().toISOString(),items:model.items,favorites:model.favorites};
     const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');
@@ -122,8 +136,8 @@ $('backup-file').onchange=async e=>{
   if(!confirm(prompt))return;
   try{
     // 先に保存に成功した場合だけ画面のデータを入れ替える。
-    localStorage.setItem(KEY,JSON.stringify(restored));
-  }catch(err){message('保存領域に書き込めませんでした。元のデータはそのままです');return}
+    writeList(JSON.stringify(restored));
+  }catch(err){message('復元を確認できません。再読み込みして保存内容を確認してください。');return}
   model.items=restored.items;model.favorites=restored.favorites;model.filter='すべて';
   lastPersisted=JSON.stringify({items:restored.items,favorites:restored.favorites});
   clearUndo();render();message('バックアップを復元しました');
@@ -384,6 +398,7 @@ $('remove-done').onclick=()=>{
 $('clear-all').onclick=()=>{if(!confirm('買い物リストをすべて削除しますか？（定番商品は残ります）'))return;clearUndo();model.items=[];if(!save()){render();return;}render();message('リストを削除しました')};
 $('favorite-from-list').onclick=()=>{let count=0;for(const x of model.items){if(!model.favorites.some(f=>f.name===x.name&&f.store===x.store)){model.favorites.push({id:id(),name:x.name,store:x.store});count++}}if(!save()){render();return;}render();message(count?count+'件を定番に登録しました':'新しい商品はありません')};
 render();
+if(verifiedRaw===undefined)alert('保存データが読み込めません。上書きを停止しました。元のアイコンとデータを残してください。');
 // 起動時のネットワーク待ちを減らすため、画面描画後にオフラインキャッシュを登録する。
 if('serviceWorker' in navigator && location.protocol==='https:'){
   window.addEventListener('load',()=>{
