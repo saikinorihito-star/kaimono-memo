@@ -1,8 +1,8 @@
 // 買い物メモのホーム画面起動を高速化: 保存済み画面を先に返し、更新は裏で取得する。
 // ローカルデータ(localStorage)には一切触れない。HTMLの更新は次回起動から反映される。
-const CACHE='kaimono-memo-shell-v5-device-copy';
-const SHELL=['./','./index.html','./apple-touch-icon-v2.png?v=2'];
-const PATHS=new Set(['./','./index.html','./apple-touch-icon-v2.png'].map(path=>new URL(path,self.registration.scope).pathname));
+const CACHE='kaimono-memo-shell-v6-auto';
+const SHELL=['./adapter.mjs','./device-sync.mjs','./provision.mjs','./','./index.html','./apple-touch-icon-v2.png?v=2'];
+const PATHS=new Set(['./adapter.mjs','./device-sync.mjs','./provision.mjs','./','./index.html','./apple-touch-icon-v2.png'].map(path=>new URL(path,self.registration.scope).pathname));
 
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));
@@ -41,4 +41,5 @@ self.addEventListener('fetch',event=>{
     catch(err){const fallback=isPage?await (await cacheReady).match('./'):null;if(fallback)return fallback;throw err;}
   })());
 });
+
 

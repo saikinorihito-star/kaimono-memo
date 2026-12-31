@@ -27,7 +27,7 @@
 .shopping-list .entry.is-done{background:#f3f6f3}
 .shopping-list .entry.drag-target-before{box-shadow:inset 3px 0 0 #238456}.shopping-list .entry.drag-target-after{box-shadow:inset -3px 0 0 #238456}
 .shopping-list>.empty{grid-column:1/-1}.shopping-ghost{box-sizing:border-box}
-#sync-form{display:grid;gap:8px;margin-top:10px}#sync-form input{width:100%;min-width:0}#sync-form label{font-size:.85rem}#sync-result{overflow-wrap:anywhere}#sync-form button{margin-top:6px}</style><style>#reset-fallback-form label,#reset-fallback-form input{display:block;width:100%;box-sizing:border-box;margin:10px 0}#reset-status:not(:empty){padding:12px;background:#fff5d8;color:#493500;border-radius:10px}</style><style>#move summary{padding:14px 0;cursor:pointer;font-weight:600}#move details{border-top:1px solid #dae6df}#move p,#previous-note{overflow-wrap:anywhere;line-height:1.65}#move button,#previous{max-width:100%;white-space:normal}#move [hidden]{display:none}#recipient,#device-note{font-weight:bold;color:#17583b}</style></head><body>
+#sync-form{display:grid;gap:8px;margin-top:10px}#sync-form input{width:100%;min-width:0}#sync-form label{font-size:.85rem}#sync-result{overflow-wrap:anywhere}#sync-form button{margin-top:6px}</style><style>#reset-fallback-form label,#reset-fallback-form input{display:block;width:100%;box-sizing:border-box;margin:10px 0}#reset-status:not(:empty){padding:12px;background:#fff5d8;color:#493500;border-radius:10px}</style><style>#move summary{padding:14px 0;cursor:pointer;font-weight:600}#move details{border-top:1px solid #dae6df}#move p,#previous-note{overflow-wrap:anywhere;line-height:1.65}#move button,#previous{max-width:100%;white-space:normal}#move [hidden]{display:none}#recipient,#device-note{font-weight:bold;color:#17583b}</style><style>#auto [hidden]{display:none!important}#auto details{margin-top:14px}#auto summary{font-weight:bold;cursor:pointer}#auto button{margin:4px 0;max-width:100%;white-space:normal}#auto-result{color:#205c44;font-weight:600}#auto{overflow-wrap:anywhere}</style></head><body>
 <div class="wrap">
 <header><div><h1>買い物メモ</h1><p>必要なものを、忘れずに。</p></div><div class="mark" aria-hidden="true">🛒</div></header>
 <section class="card"><form id="add-form"><div class="fieldrow"><input id="shopping-item-input" name="shopping-item" type="text" aria-label="買うもの" placeholder="買うものを入力（例：牛乳）" autocomplete="off" maxlength="60" required><button type="submit">追加</button></div><div class="selectrow"><select id="store" aria-label="買い物先"><option>ドラッグストア</option><option>１００均</option><option>スーパー</option><option>その他</option></select></div></form></section>
@@ -38,6 +38,25 @@
 <div class="backup-actions"><button type="button" id="backup-export" class="secondary">↓ バックアップを保存</button><button type="button" id="backup-import" class="secondary">↑ バックアップから復元</button></div>
 <input type="file" id="backup-file" accept=".json,application/json" hidden aria-label="バックアップファイルを選択">
 <p class="savehint">保存後はiPhoneの「ファイル」アプリなどでバックアップが残っているか確認してください。ファイルは手動保存です。変更前の状態はこの端末内に1回分だけ自動で控えます。端末の紛失やサイトデータの消去には備えられません。</p><p id="previous-note" role="status"></p><button id="previous" class="secondary" disabled>変更前の状態に戻す</button></section>
+<section class="card" id="auto"><h2>自動同期（パスワード不要）</h2>
+<p id="auto-result" role="status">この画面では未設定です。</p>
+<p class="savehint">買い物リストと「よく買うもの」を端末で暗号化してSupabaseへ保存します。開いたときや変更時に同期し、両方で変更した場合や全件が空になる場合は止まります。保存上限は4,096版または暗号化後の合計32MiBまでです。控えは別に保存してください。</p>
+<div id="auto-new">
+<button id="prepare-id">元のiPhoneで登録IDを作る</button>
+<p class="savehint">以前のデータが見えるホーム画面で一度だけ押します。IDを作るだけでは送信しません。</p>
+<details><summary>別の端末で受け取る</summary>
+<p>下の「端末間でコピー」で登録ファイルを作り、元の端末へ渡します。元の端末から受け取った招待をここで開きます。</p>
+<button class="secondary" id="join-auto">招待ファイルを選ぶ</button><input hidden type="file" id="join-data" accept=".json,application/json">
+</details></div>
+<div id="auto-known" hidden>
+<p>登録ID　<code style="overflow-wrap:anywhere;user-select:all" id="auto-code"></code></p>
+<button class="secondary" id="copy-id">登録IDをコピー</button><p class="savehint" id="approval-help">このIDだけを開発チャットに送ってください。承認後に同期を開始します。ファイルの送付は不要です。</p>
+<button id="auto-run">同期を開始</button>
+<button class="secondary" id="auto-stop" hidden>この画面で停止</button>
+<details id="auto-invite" hidden><summary>別の端末を追加</summary>
+<p>下の「端末間でコピー」で相手の登録ファイルを選択し、照合番号が同じことを確認してから押してください。招待した端末も読み書きできます。</p>
+<button id="send-invite" class="secondary">招待ファイルを保存</button><p id="invite-note" role="status"></p>
+</details></div></section>
 <section class="card" id="move"><h2>端末間でコピー</h2>
 <p class="savehint">メール・パスワード不要。買い物リストと「よく買うもの」を暗号化して手動で渡します。自動同期はしません。</p>
 <details><summary>受け取る側（Mac・Safariなど）</summary>
@@ -103,7 +122,7 @@ const save=()=>{
   try{
     const payload=JSON.stringify({items:model.items,favorites:model.favorites});
     writeList(payload);
-    lastPersisted=payload;
+    lastPersisted=payload;window.dispatchEvent(new Event('shopping-saved'));
     return true;
   }catch(e){
     const previous=JSON.parse(lastPersisted);
@@ -647,6 +666,107 @@ resetForm.addEventListener('submit',async e=>{
 
 render();
 if(verifiedRaw===undefined)alert('保存データが読み込めません。上書きを停止しました。元のアイコンとデータを残してください。');
+(async()=>{
+ const status=$('auto-result'),flag='kaimono-auto-enabled-v1';
+ let session,identity,record,info,starting=false;
+ const explain={waiting:'元の端末で同期してから、もう一度確認してください。',same:'同期済み',sent:'送信・再確認済み',received:'受信・保存済み',conflict:'両方で変更されています。上書きせず停止しました。',review:'内容の違い、空のリスト、または送信結果の未確認があるため停止しました。両方の控えを残してください。',missing:'以前の保存版が見つかりません。',rollback:'保存版を再確認してください。',blocked:'通信・端末の保存・データの照合を確認できませんでした。',unconfirmed:'送信結果が未確認です。再送せず保存先を確認します。',changed:'編集中に内容が変わりました。再確認してください。',size:'データが保存上限を超えています。',limit:'保存上限に達しました。',denied:'登録IDの承認を待っています。'};
+ const failure=()=>{status.textContent='準備できませんでした。登録した画面・ファイル・空き容量を確認してください。'};
+ function recordDB(value){
+  return new Promise((ok,fail)=>{
+   const req=indexedDB.open('kaimono-auto-v1',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('records');
+   req.onerror=req.onblocked=()=>fail(Error());
+   req.onsuccess=()=>{
+    const db=req.result;
+    const tx=db.transaction('records',value?'readwrite':'readonly'),s=tx.objectStore('records');
+    const op=value?s.add(value,'device'):s.get('device');
+    tx.oncomplete=()=>{db.close();ok(op.result)};
+    tx.onabort=()=>{db.close();fail(Error())};
+   };
+  });
+ }
+ function read(){
+  requireCurrentList();
+  const data=verifiedRaw===null?{items:[],favorites:[]}:JSON.parse(verifiedRaw);
+  const safe=checkBackup({app:BACKUP_TYPE,version:1,items:data.items,favorites:data.favorites});
+  for(const list of ['items','favorites'])if(safe[list].some((x,i)=>x.id!==data[list][i].id))throw Error();
+  return JSON.stringify(safe);
+ }
+ async function show(){
+  record=await recordDB();if(!record)return;
+  identity=await device(false);
+  info=await (await import('./provision.mjs')).credentials(record,identity.pair);
+  $('auto-code').textContent=info.channel;
+  $('auto-new').hidden=true;$('auto-known').hidden=false;
+  $('approval-help').hidden=!record.seed;
+  status.textContent='この画面の自動同期は停止中です。';
+ }
+ async function run(){
+  if(starting)return;
+  if(session){await session.refresh();return}
+  starting=true;
+  try{
+   const {startSession}=await import('./adapter.mjs');
+   const saved=localStorage.getItem(flag)===info.channel;
+   if(!saved&&!confirm('この画面の自動同期を開始しますか？ 買い物データを暗号化し、Supabaseに保存します。'))return;
+   read();
+   localStorage.setItem(flag,info.channel);
+   if(localStorage.getItem(flag)!==info.channel)throw Error();
+   $('auto-stop').hidden=false;$('auto-run').textContent='今すぐ確認';
+   status.textContent='保存先を確認しています…';
+   session=startSession({...info,seed:record.seed,notify(result){
+    const ok=['sent','received','same'].includes(result);
+    $('auto-invite').hidden=!ok;$('approval-help').hidden=ok||!record.seed;
+    status.textContent=(explain[result]||'保存確認が必要です。')+(ok?'　'+new Date().toLocaleString('ja-JP'):'');
+   }},{storage:localStorage,check:checkBackup,read(){
+    if(localStorage.getItem(flag)!==info.channel||activeDrag||activeFavoriteDrag)throw Error();
+    return read();
+   },acceptFirst:data=>confirm("空の画面にリスト"+data.items.length+"件・定番"+data.favorites.length+"件を取り込みますか？"),apply:applyLocal},window);
+   await session.ready;
+  }catch{failure()}finally{starting=false}
+ }
+ function task(id,fn){
+  $(id).onclick=async function(){this.disabled=true;try{await fn()}catch{failure()}finally{this.disabled=false}};
+ }
+ task('prepare-id',async()=>{
+  read();
+  if(!model.items.length&&!model.favorites.length){status.textContent='元のデータが見えるホーム画面から始めてください。';return}
+  const {pair}=await device(true);
+  const keys=await (await import('./provision.mjs')).issue(pair.publicKey);
+  await recordDB({...keys,seed:true});await show();
+ });
+ task('copy-id',async()=>{
+  try{await navigator.clipboard.writeText(info.channel);$('copy-id').textContent='登録IDをコピーしました'}
+  catch{$('copy-id').textContent='上の登録IDを長押ししてコピーしてください'}
+ });
+ task('auto-run',run);
+ task('auto-stop',()=>{
+  session?.stop();session=null;localStorage.setItem(flag,'off');
+  $('auto-stop').hidden=true;$('auto-run').textContent='同期を開始';$('auto-invite').hidden=true;
+  status.textContent='この画面の自動同期を停止しました。送信済みの記録は残ります。';
+ });
+ task('send-invite',async()=>{
+  const dest=recipientKey;
+  if(!dest){$('invite-note').textContent='先に下の「送る側」で相手の登録ファイルを選んでください。';return}
+  if(!confirm('相手の照合番号は '+dest.number+' ですか？ ご自身の端末だけを招待してください。'))return;
+  const p=await (await import('./provision.mjs')).invite(record,identity.pair,dest.key);
+  downloadCopy('kaimono-invite',{type:'kaimono-invite-1',number:dest.number,auth:bytes64(p.auth),content:bytes64(p.content)});
+  $('invite-note').textContent='招待ファイルを相手の端末に渡し、登録IDを照合してください。';
+ });
+ task('join-auto',()=>{$('join-data').value='';$('join-data').click()});
+ $('join-data').onchange=async()=>{
+  try{
+   const f=$('join-data').files[0];if(!f||f.size>4096)throw Error();
+   const p=JSON.parse(await f.text()),d=await device(false);
+   if(p.type!=='kaimono-invite-1'||p.number!==d.number)throw Error();
+   const rec={seed:false,auth:from64(p.auth),content:from64(p.content)};
+   const c=await (await import('./provision.mjs')).credentials(rec,d.pair);
+   if(!confirm('元の端末の登録IDと同じですか？\n'+c.channel+'\n異なる場合はキャンセルしてください。'))return;
+   await recordDB(rec);await show();
+  }catch{failure()}
+ };
+ try{await show();if(info&&localStorage.getItem(flag)===info.channel)await run()}catch{failure()}
+})();
 // 起動時のネットワーク待ちを減らすため、画面描画後にオフラインキャッシュを登録する。
 if('serviceWorker' in navigator && location.protocol==='https:'){
   window.addEventListener('load',()=>{
@@ -655,5 +775,6 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
 }
 })();
 </script></body></html>
+
 
 
