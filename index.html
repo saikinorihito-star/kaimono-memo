@@ -27,7 +27,7 @@
 .shopping-list .entry.is-done{background:#f3f6f3}
 .shopping-list .entry.drag-target-before{box-shadow:inset 3px 0 0 #238456}.shopping-list .entry.drag-target-after{box-shadow:inset -3px 0 0 #238456}
 .shopping-list>.empty{grid-column:1/-1}.shopping-ghost{box-sizing:border-box}
-</style></head><body>
+#sync-form{display:grid;gap:8px;margin-top:10px}#sync-form input{width:100%;min-width:0}#sync-form label{font-size:.85rem}#sync-result{overflow-wrap:anywhere}#sync-form button{margin-top:6px}</style></head><body>
 <div class="wrap">
 <header><div><h1>買い物メモ</h1><p>必要なものを、忘れずに。</p></div><div class="mark" aria-hidden="true">🛒</div></header>
 <section class="card"><form id="add-form"><div class="fieldrow"><input id="shopping-item-input" name="shopping-item" type="text" aria-label="買うもの" placeholder="買うものを入力（例：牛乳）" autocomplete="off" maxlength="60" required><button type="submit">追加</button></div><div class="selectrow"><select id="store" aria-label="買い物先"><option>ドラッグストア</option><option>１００均</option><option>スーパー</option><option>その他</option></select></div></form></section>
@@ -38,7 +38,7 @@
 <div class="backup-actions"><button type="button" id="backup-export" class="secondary">↓ バックアップを保存</button><button type="button" id="backup-import" class="secondary">↑ バックアップから復元</button></div>
 <input type="file" id="backup-file" accept=".json,application/json" hidden aria-label="バックアップファイルを選択">
 <p class="savehint">保存後はiPhoneの「ファイル」アプリなどでバックアップが残っているか確認してください。バックアップは自動では作成されません。</p></section>
-<footer>データはこの端末のブラウザ内に保存されます。アカウント登録・自動同期・自動バックアップはありません。端末を変更する場合はバックアップファイルを保存し、新端末で復元してください。</footer>
+<section class="card"><details><summary>iPhone・Macの暗号化同期（試用）</summary><p class="savehint">既存のRace Lab同期アカウントで利用できます。同期用の合言葉は別に決め、16文字以上の長いものを安全に保管してください。別の端末でも同じ合言葉を使用します。失くすと同期先のデータは復号できません。</p><p class="savehint">内容は端末内で暗号化して本人限定の保存先に送ります。自動上書きは行わず、異なる内容がある場合は停止します。まず従来のホーム画面版で控えを保存してから同期してください。保存上限64版・約384KB/版。</p><form id="sync-form" autocomplete="off"><label for="sync-email">既存の同期用メールアドレス</label><input id="sync-email" type="email" required autocomplete="username" autocapitalize="none"><label for="sync-password">既存の同期用パスワード</label><input id="sync-password" type="password" required autocomplete="current-password"><label for="sync-phrase">同期用の合言葉（16文字以上）</label><input id="sync-phrase" type="password" minlength="16" required autocomplete="off"><button type="submit" id="sync-submit">確認して同期</button></form><p id="sync-result" role="status" aria-live="polite"></p></details></section><footer>通常は端末内に保存します。暗号化同期は本人が操作したときだけ実行します。バックアップの控えも残してください。</footer>
 </div><div class="toast" id="toast" role="status"></div>
 <div class="undo-panel" id="undo-panel" role="status" aria-live="polite"><span class="undo-message" id="undo-message"></span><button type="button" id="undo-button">元に戻す</button><button type="button" id="undo-dismiss" class="undo-close" aria-label="通知を閉じる">×</button></div>
 <script>
@@ -397,6 +397,45 @@ $('remove-done').onclick=()=>{
 };
 $('clear-all').onclick=()=>{if(!confirm('買い物リストをすべて削除しますか？（定番商品は残ります）'))return;clearUndo();model.items=[];if(!save()){render();return;}render();message('リストを削除しました')};
 $('favorite-from-list').onclick=()=>{let count=0;for(const x of model.items){if(!model.favorites.some(f=>f.name===x.name&&f.store===x.store)){model.favorites.push({id:id(),name:x.name,store:x.store});count++}}if(!save()){render();return;}render();message(count?count+'件を定番に登録しました':'新しい商品はありません')};
+const syncForm=$('sync-form');
+syncForm.addEventListener('submit',async event=>{
+ event.preventDefault();
+ const button=$('sync-submit'),status=$('sync-result');
+ if(button.disabled)return;
+ button.disabled=true;
+ const email=$('sync-email').value,password=$('sync-password').value,phrase=$('sync-phrase').value;
+ $('sync-password').value='';$('sync-phrase').value='';
+ try{
+  const [{synchronize},{serializeShopping}]=await Promise.all([import('./personal-sync-v1.mjs?v=1'),import('./shopping-adapter.mjs?v=1')]);
+  const capture=()=>{
+   requireCurrentList();
+   const raw=serializeShopping({items:model.items,favorites:model.favorites});
+   return {raw,source:verifiedRaw,empty:!model.items.length&&!model.favorites.length};
+  };
+  const adapter={app:'shopping',capture,validate:serializeShopping,receive(raw,expected,revision){
+   const now=capture();
+   if(now.source!==expected.source||now.raw!==expected.raw)throw Error('端末の記録が変わりました');
+   if(now.source!==null){
+    const key='kaimono-sync-before-v1-'+revision;
+    const old=localStorage.getItem(key);
+    if(old!==null&&old!==now.source)throw Error('以前の控えを残しています。上書きせず停止しました。');
+    localStorage.setItem(key,now.source);
+    if(localStorage.getItem(key)!==now.source)throw Error('控えを確認できません');
+   }
+   writeList(raw);
+   const next=JSON.parse(raw);
+   model.items=next.items;model.favorites=next.favorites;model.filter='すべて';lastPersisted=raw;
+   clearUndo();render();
+  }};
+  status.textContent=await synchronize(adapter,{email,password,phrase,say:msg=>status.textContent=msg,approve:(action,rev)=>{
+   if(action==='same')return true;
+   if(action==='receive'||action==='first_receive')return confirm('暗号化された保存版 '+rev+' をこの端末に取り込みますか？ 元の端末内記録は控えを残してから更新します。');
+   return confirm('現在の買い物リストを暗号化して本人限定の保存先に追記しますか？ 過去の保存版は保持します。');
+  }});
+ }catch(err){status.textContent=err instanceof Error&&err.name==='Error'?err.message:'同期できません。合言葉と通信状況を確認してください。元の記録は残してください。';}
+ finally{button.disabled=false;}
+});
+
 render();
 if(verifiedRaw===undefined)alert('保存データが読み込めません。上書きを停止しました。元のアイコンとデータを残してください。');
 // 起動時のネットワーク待ちを減らすため、画面描画後にオフラインキャッシュを登録する。
@@ -407,3 +446,4 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
 }
 })();
 </script></body></html>
+
